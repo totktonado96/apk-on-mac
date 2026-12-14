@@ -236,7 +236,7 @@ public class Activity extends ContextThemeWrapper
 
     public final Application getApplication() { return application; }
     public Intent getIntent()                 { return intent; }
-    public final void setIntent(Intent i)     { this.intent = i; }
+    public void setIntent(Intent i)           { this.intent = i; }
     // AOSP: Activity does NOT override getContentResolver -- it inherits
     // ContextWrapper.getContentResolver(), which delegates to the base
     // ContextImpl and always returns a non-null ContentResolver. Our old
@@ -2039,6 +2039,16 @@ public class Activity extends ContextThemeWrapper
             mNavigationBarColor = color;
             mForcedNavigationBarColor = true;
         }
+        /** android15 PhoneWindow.setNavigationBarDividerColor / getter:
+         *  ignored/TRANSPARENT when edge-to-edge is enforced. */
+        @Override public void setNavigationBarDividerColor(int dividerColor) {
+            if (MACAPK_WINDOW_BAR_COLORS && mEdgeToEdgeEnforced) return;
+            super.setNavigationBarDividerColor(dividerColor);
+        }
+        @Override public int getNavigationBarDividerColor() {
+            return (MACAPK_WINDOW_BAR_COLORS && mEdgeToEdgeEnforced)
+                    ? 0 : super.getNavigationBarDividerColor();
+        }
 
         @Override public android.view.View getDecorView() {
             ensureDecor();
@@ -3605,6 +3615,11 @@ public class Activity extends ContextThemeWrapper
     // PlayerPrefs file name `<pkg>.v2.playerprefs`; an empty one builds an empty
     // core::String whose c_str() is NULL -> strlen(NULL) crash at native init).
     @Override public String getPackageName() {
+        // AOSP attaches an Activity to its own ContextImpl, independently of
+        // the Application's overridable getter. Our base is the Application,
+        // so use the installed process record once Boot has bound it.
+        String installed = com.macapk.loader.Boot.packageName();
+        if (installed != null && !installed.isEmpty()) return installed;
         if (application != null) {
             String p = application.getPackageName();
             if (p != null && !p.isEmpty()) return p;
